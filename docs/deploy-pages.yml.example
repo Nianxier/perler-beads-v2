@@ -1,0 +1,52 @@
+# 说明：本文件是 GitHub Pages 自动部署工作流的留档示例。
+# 当前仓库用 gh-pages 分支直接部署（无需 Actions）。
+# 若以后想改为 push 自动构建部署：在 GitHub 网页上新建 .github/workflows/deploy-pages.yml，
+# 粘贴本文件去掉上面几行注释后的内容即可（网页操作不受 Token scope 限制）。
+name: 部署电脑端到 GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install
+      - run: pnpm --filter @perler/core build
+      - run: pnpm --filter @perler/web build
+      # 新仓库首次部署时自动启用 GitHub Pages（来源 = GitHub Actions）
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
